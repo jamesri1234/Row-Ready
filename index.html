@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Row Ready</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',sans-serif;background:#eef2f7;color:#1a2a3a;min-height:100vh;}
+header{background:linear-gradient(135deg,#0a3d62,#1e6fa5);color:white;padding:12px 20px;display:flex;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+header h1{font-size:1.25rem;font-weight:700;}
+.subtitle{font-size:.75rem;opacity:.8;margin-top:1px;}
+
+/* TIME BAR */
+.time-bar{background:white;border-bottom:1px solid #dde5ef;padding:8px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.time-bar label{font-size:.8rem;font-weight:700;color:#0a3d62;white-space:nowrap;}
+.time-slider{flex:1;min-width:180px;max-width:340px;accent-color:#0a3d62;cursor:pointer;}
+.time-display{font-size:.85rem;font-weight:700;color:#0a3d62;min-width:80px;background:#eaf3fc;padding:4px 10px;border-radius:6px;text-align:center;}
+.time-badge{font-size:.72rem;padding:3px 9px;border-radius:12px;font-weight:600;}
+.time-badge.now{background:#d5f5e3;color:#1e8449;}
+.time-badge.future{background:#fef9e7;color:#b7950b;}
+.time-reset{background:#0a3d62;color:white;border:none;padding:4px 10px;border-radius:6px;font-size:.75rem;cursor:pointer;}
+.time-reset:hover{background:#1e6fa5;}
+
+.main{display:grid;grid-template-columns:320px 1fr 280px;gap:14px;padding:14px;max-width:1300px;margin:0 auto;}
+.left{display:flex;flex-direction:column;gap:12px;}
+.panel{background:white;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;}
+.panel-title{background:#0a3d62;color:white;padding:7px 12px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+#map{height:230px;width:100%;}
+.map-hint{font-size:.72rem;color:#555;padding:6px 12px;background:#f0f5fa;border-top:1px solid #dde5ef;}
+.pin-info{padding:9px 12px;font-size:.8rem;line-height:1.5;min-height:44px;color:#333;border-top:1px solid #eef2f7;}
+.pin-info strong{color:#0a3d62;}
+
+/* FLOOD PANEL */
+.flood-panel{background:white;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;}
+.flood-inner{padding:10px 12px;}
+.flood-badge{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;margin-bottom:8px;font-size:.8rem;font-weight:700;}
+.flood-badge.fl-none{background:#d5f5e3;color:#1e8449;}
+.flood-badge.fl-low{background:#fef9e7;color:#b7950b;}
+.flood-badge.fl-med{background:#fdebd0;color:#a04000;}
+.flood-badge.fl-high{background:#fadbd8;color:#922b21;}
+.flood-badge.fl-severe{background:#e8daef;color:#6c3483;}
+.flood-detail{font-size:.75rem;color:#555;line-height:1.5;}
+.flood-detail strong{color:#333;}
+.discharge-bar-wrap{margin-top:8px;}
+.discharge-bar-wrap label{font-size:.7rem;color:#888;display:block;margin-bottom:3px;}
+.discharge-bar-bg{background:#e8edf2;border-radius:6px;height:10px;overflow:hidden;}
+.discharge-bar-fill{height:100%;border-radius:6px;transition:width .4s ease;}
+
+.tide-wrap{padding:10px 12px 4px;}
+.tide-svg-wrap{width:100%;height:80px;}
+.tide-times{display:flex;justify-content:space-between;padding:0 12px 8px;font-size:.65rem;color:#888;}
+.tide-now-line{stroke:#e74c3c;stroke-width:1.5;stroke-dasharray:3,2;}
+
+.middle{display:flex;flex-direction:column;gap:10px;}
+.sec-title{text-align:center;font-weight:700;color:#0a3d62;font-size:.95rem;padding:4px 0;border-bottom:2px solid #1e6fa5;}
+.cards-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+.card{background:white;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,.08);cursor:pointer;transition:all .18s;border:2px solid transparent;overflow:hidden;}
+.card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(0,0,0,.13);border-color:#1e6fa5;}
+.card.active{border-color:#0a3d62;background:#eaf3fc;}
+.card-head{padding:5px 9px;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:white;display:flex;justify-content:space-between;align-items:center;}
+.card-head .trend{font-size:.85rem;}
+.card-body{padding:8px 10px 4px;display:flex;align-items:flex-end;gap:8px;}
+.card-icon{font-size:1.3rem;}
+.card-text .val{font-size:1.05rem;font-weight:700;}
+.card-text .sub{font-size:.68rem;color:#666;margin-top:1px;}
+.sparkline-wrap{padding:2px 8px 6px;position:relative;}
+svg.spark{width:100%;height:26px;display:block;}
+.spark-now{position:absolute;top:2px;bottom:6px;width:1.5px;background:rgba(231,76,60,.6);pointer-events:none;}
+
+.c-status{background:#c0392b;}.c-tide{background:#e67e22;}.c-airtemp{background:#16a085;}
+.c-rivertemp{background:#2980b9;}.c-wind{background:#7d3c98;}.c-winddir{background:#5b2c6f;}
+.c-flow{background:#117a65;}.c-weather{background:#1a5276;}
+
+.expanded{background:white;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.1);border-left:4px solid #0a3d62;padding:14px;display:none;animation:si .2s ease;}
+.expanded.vis{display:block;}
+@keyframes si{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.expanded h3{font-size:.9rem;color:#0a3d62;margin-bottom:8px;font-weight:700;}
+.expanded p{font-size:.8rem;line-height:1.55;color:#333;margin-bottom:6px;}
+.legend-row{display:flex;align-items:flex-start;gap:8px;font-size:.78rem;margin-bottom:5px;}
+.dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;margin-top:2px;}
+.d-green{background:#27ae60;}.d-yellow{background:#f39c12;}.d-red{background:#e74c3c;}.d-black{background:#2c3e50;}
+.hourly-chart{margin-top:10px;}
+.hourly-chart h4{font-size:.75rem;color:#555;font-weight:600;margin-bottom:5px;}
+.hchart-wrap{position:relative;}
+.hchart-svg{width:100%;height:70px;display:block;}
+.hchart-now{position:absolute;top:0;bottom:0;width:1.5px;background:rgba(231,76,60,.7);}
+.hchart-labels{display:flex;justify-content:space-between;font-size:.62rem;color:#888;padding:0 2px;}
+
+.right{display:flex;flex-direction:column;gap:12px;}
+.info-box{background:white;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);overflow:hidden;}
+.box-title{background:#0a3d62;color:white;padding:7px 12px;font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
+.box-body{padding:11px 13px;font-size:.8rem;line-height:1.55;color:#2c3e50;}
+.badge{display:inline-block;padding:3px 11px;border-radius:20px;font-weight:700;font-size:.8rem;margin-bottom:7px;}
+.b-go{background:#d5f5e3;color:#1e8449;}.b-caution{background:#fef9e7;color:#b7950b;}.b-no{background:#fadbd8;color:#922b21;}
+.session-opt{display:flex;align-items:center;gap:7px;padding:6px 9px;background:#f8f9fa;border-radius:7px;margin-bottom:5px;font-size:.78rem;}
+.session-opt.rec{background:#eaf7ea;border-left:3px solid #27ae60;}
+.cold-banner{background:#eaf3fc;border-left:3px solid #1e6fa5;padding:7px 10px;border-radius:6px;font-size:.78rem;margin-bottom:8px;}
+.kit-item{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:.78rem;border-bottom:1px solid #f0f0f0;}
+.kit-item:last-child{border-bottom:none;}
+.loading{color:#888;font-style:italic;font-size:.78rem;}
+.leaflet-popup-content-wrapper{border-radius:8px!important;}
+.club-popup{font-family:'Segoe UI',sans-serif;font-size:.82rem;line-height:1.5;}
+.club-popup strong{color:#0a3d62;}
+.club-popup .cp-btn{margin-top:6px;background:#0a3d62;color:white;border:none;padding:4px 10px;border-radius:5px;cursor:pointer;font-size:.75rem;width:100%;}
+.club-popup .cp-btn:hover{background:#1e6fa5;}
+</style>
+</head>
+<body>
+<header>
+  <span>🚣</span>
+  <div><div>Row Ready</div><div class="subtitle">Click anywhere on the Thames — or select a boat club — for live conditions</div></div>
+</header>
+
+<!-- TIME SCRUBBER -->
+<div class="time-bar">
+  <label>⏰ Forecast time:</label>
+  <input type="range" class="time-slider" id="timeSlider" min="0" max="23" value="0" step="1">
+  <div class="time-display" id="timeDisplay">Now</div>
+  <span class="time-badge" id="timeBadge">now</span>
+  <button class="time-reset" onclick="resetTime()">Reset to Now</button>
+  <span style="font-size:.72rem;color:#888;margin-left:auto;" id="timeNote">Drag slider to preview future conditions</span>
+</div>
+
+<div class="main">
+<!-- LEFT -->
+<div class="left">
+  <div class="panel">
+    <div class="panel-title">🗺️ Thames Map — Clubs & Conditions</div>
+    <div id="map"></div>
+    <div style="padding:8px 10px;background:#f0f5fa;border-top:1px solid #dde5ef;position:relative;">
+      <input id="clubSearch" type="text" placeholder="🔍 Search for your boat club…"
+        style="width:100%;padding:6px 10px;border:1px solid #b0bec5;border-radius:7px;font-size:.82rem;font-family:'Segoe UI',sans-serif;outline:none;background:white;"
+        autocomplete="off" oninput="onClubSearch(this.value)" onkeydown="onSearchKey(event)"/>
+      <div id="searchDropdown" style="display:none;position:absolute;left:10px;right:10px;top:100%;background:white;border:1px solid #b0bec5;border-top:none;border-radius:0 0 8px 8px;box-shadow:0 4px 12px rgba(0,0,0,.12);z-index:9999;max-height:200px;overflow-y:auto;"></div>
+    </div>
+    <div class="map-hint">🖱️ Click river to drop pin &nbsp;|&nbsp; 🚣 Click club for info</div>
+    <div class="pin-info" id="pinInfo">No location selected — click the map or a club marker.</div>
+  </div>
+
+  <!-- FLOOD WARNINGS -->
+  <div class="flood-panel panel">
+    <div class="panel-title">🌊 Flood &amp; River Warnings</div>
+    <div class="flood-inner" id="floodPanel">
+      <span class="loading">Select a location to see flood warnings…</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">🌊 Today's Tide (approximate)</div>
+    <div class="tide-wrap">
+      <svg class="tide-svg-wrap" id="tideSvg" viewBox="0 0 280 80" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="tide-times" id="tideTimes"></div>
+  </div>
+</div>
+
+<!-- MIDDLE -->
+<div class="middle">
+  <div class="sec-title" id="middleTitle">River &amp; Weather Info</div>
+  <div class="cards-grid" id="cardsGrid">
+    <div class="card" style="grid-column:span 2;border:2px dashed #ccd6e0;background:none;box-shadow:none;cursor:default;padding:18px;text-align:center;color:#888;font-size:.82rem;">
+      Select a location on the map to see conditions
+    </div>
+  </div>
+  <div class="expanded" id="expandedPanel">
+    <h3 id="panelTitle"></h3>
+    <div id="panelContent"></div>
+  </div>
+</div>
+
+<!-- RIGHT -->
+<div class="right">
+  <div class="info-box"><div class="box-title">⚠️ Safe to Row?</div><div class="box-body" id="safeBox"><span class="loading">Select a location…</span></div></div>
+  <div class="info-box"><div class="box-title">🏋️ Recommended Session</div><div class="box-body" id="sessionBox"><span class="loading">Select a location…</span></div></div>
+  <div class="info-box"><div class="box-title">🧥 What to Wear</div><div class="box-body" id="wearBox"><span class="loading">Select a location…</span></div></div>
+</div>
+</div>
+
+<script>
+// ── CLUBS ─────────────────────────────────────────────────────────────
+const CLUBS=[
+  // Oxford & upper Thames
+  {name:'Oxford UBC',loc:'Oxford',lat:51.7567,lng:-1.2526,founded:1839,notes:'Trains on the Isis (Thames). One of the Boat Race crews.'},
+  {name:'Oxford Brookes University BC',loc:'Oxford',lat:51.7531,lng:-1.2350,founded:1990,notes:'Competitive university club on the Isis.'},
+  {name:'City of Oxford RC',loc:'Oxford',lat:51.7510,lng:-1.2410,founded:1877,notes:'One of the main community clubs in Oxford.'},
+  {name:'Abingdon RC',loc:'Abingdon',lat:51.6706,lng:-1.2839,founded:1859,notes:'Active club on the Thames at Abingdon.'},
+  {name:'Wallingford RC',loc:'Wallingford',lat:51.5991,lng:-1.1254,founded:1921,notes:'Hosts major regattas including Wallingford Regatta.'},
+  {name:'Reading RC',loc:'Reading',lat:51.4540,lng:-0.9705,founded:1867,notes:'Large club near Reading town centre on the Thames.'},
+  {name:'Goring Gap BC',loc:'Goring-on-Thames',lat:51.5234,lng:-1.1313,founded:1912,notes:'Scenic stretch through the Goring Gap.'},
+  // Henley area
+  {name:'Leander Club',loc:'Henley-on-Thames',lat:51.5318,lng:-0.8988,founded:1818,notes:'One of the world\'s most famous rowing clubs. HQ of the GB squad.'},
+  {name:'Henley RC',loc:'Henley-on-Thames',lat:51.5340,lng:-0.8985,founded:1839,notes:'Home club at Henley Royal Regatta.'},
+  {name:'Upper Thames RC',loc:'Henley-on-Thames',lat:51.5355,lng:-0.9015,founded:1963,notes:'Based on the Henley Royal Regatta course.'},
+  {name:'Phyllis Court Club RC',loc:'Henley-on-Thames',lat:51.5370,lng:-0.8972,founded:1890,notes:'Private club with boathouse on the regatta course.'},
+  {name:'Shiplake College BC',loc:'Shiplake',lat:51.5270,lng:-0.8880,founded:1960,notes:'School boat club on a fine stretch of river.'},
+  // Marlow to Windsor
+  {name:'Marlow RC',loc:'Marlow',lat:51.5716,lng:-0.7762,founded:1871,notes:'Strong club on the middle Thames. Hosts Marlow Regatta.'},
+  {name:'Burway RC',loc:'Marlow',lat:51.5700,lng:-0.7750,founded:1906,notes:'Community club based at Marlow.'},
+  {name:'Maidenhead RC',loc:'Maidenhead',lat:51.5207,lng:-0.7210,founded:1875,notes:'Active club on a beautiful stretch of non-tidal Thames.'},
+  {name:'Dorney BC',loc:'Dorney',lat:51.4988,lng:-0.6560,founded:1980,notes:'Club at Dorney Lake — venue for London 2012 Olympics rowing.'},
+  {name:'Eton Excelsior RC',loc:'Windsor',lat:51.4910,lng:-0.6225,founded:1946,notes:'Community club near Windsor & Eton.'},
+  {name:'Staines BC',loc:'Staines-upon-Thames',lat:51.4345,lng:-0.5075,founded:1877,notes:'Active club near Staines Bridge.'},
+  // Surrey non-tidal
+  {name:'Walton RC',loc:'Walton-on-Thames',lat:51.3855,lng:-0.4020,founded:1927,notes:'Active club just above Sunbury Lock.'},
+  {name:'Molesey BC',loc:'East Molesey',lat:51.4007,lng:-0.3695,founded:1866,notes:'Consistently strong at national level. Hosts Molesey Regatta.'},
+  {name:'Kingston RC',loc:'Kingston upon Thames',lat:51.4122,lng:-0.3062,founded:1858,notes:'One of the largest clubs on the non-tidal Thames.'},
+  {name:'Hampton School BC',loc:'Hampton',lat:51.4054,lng:-0.3678,founded:1900,notes:'School club between Molesey and Kingston.'},
+  {name:'Twickenham RC',loc:'Twickenham',lat:51.4472,lng:-0.3225,founded:1860,notes:'One of the oldest and largest clubs in London. Trains near Eel Pie Island.'},
+  {name:'Richmond Bridge BC',loc:'Richmond',lat:51.4634,lng:-0.3018,founded:2008,notes:'Friendly adult-only club near Richmond Bridge.'},
+  // Chiswick / Dukes Meadow cluster
+  {name:'Quintin BC',loc:'Chiswick',lat:51.4728,lng:-0.2668,founded:1907,notes:'Based at Chiswick Bridge. Rocking the Tideway since 1907.'},
+  {name:'Tideway Scullers School',loc:'Chiswick',lat:51.4717,lng:-0.2645,founded:1924,notes:'Elite sculling club, home of many GB international scullers.'},
+  {name:'Mortlake Anglian & Alpha BC',loc:'Chiswick',lat:51.4722,lng:-0.2631,founded:1887,notes:'Hosts Boat Race finish HQ. Great facilities on Chiswick Bridge stretch.'},
+  {name:'Putney Town RC',loc:'Kew',lat:51.4723,lng:-0.2610,founded:1922,notes:'Friendly community club near Chiswick Bridge.'},
+  {name:'Cygnet RC',loc:'Chiswick',lat:51.4730,lng:-0.2655,founded:1908,notes:'West London club on the Dukes Meadow boathouse strip.'},
+  {name:'Barnes Bridge Ladies RC',loc:'Barnes',lat:51.4729,lng:-0.2350,founded:1933,notes:'Women-only club based near Barnes Bridge.'},
+  // Hammersmith / Fulham
+  {name:'Furnivall SC',loc:'Hammersmith',lat:51.4901,lng:-0.2291,founded:1896,notes:'Inclusive and welcoming club in the heart of west London.'},
+  {name:'Auriol Kensington RC',loc:'Hammersmith',lat:51.4896,lng:-0.2288,founded:1862,notes:'One of the oldest clubs on the tideway.'},
+  {name:'Sons of the Thames RC',loc:'Hammersmith',lat:51.4910,lng:-0.2296,founded:1874,notes:'Masters-focused club at Linden House, Hammersmith Bridge.'},
+  {name:'Fulham Reach BC',loc:'Fulham',lat:51.4795,lng:-0.2202,founded:2013,notes:'Community and charity club — rowing for all backgrounds.'},
+  // Putney Embankment cluster
+  {name:'London RC',loc:'Putney',lat:51.4686,lng:-0.2178,founded:1856,notes:'One of Britain\'s most decorated clubs. Putney Embankment.'},
+  {name:'Thames RC',loc:'Putney',lat:51.4674,lng:-0.2190,founded:1860,notes:'Largest club on the Tideway. Multiple Olympic medallists.'},
+  {name:'Imperial College BC',loc:'Putney',lat:51.4680,lng:-0.2185,founded:1921,notes:'University club on the Putney Embankment.'},
+  {name:'Westminster School BC',loc:'Putney',lat:51.4676,lng:-0.2183,founded:1813,notes:'School boat club that trains on the Tideway at Putney.'},
+  // Wandsworth / lower tideway
+  {name:'Vesta RC',loc:'Wandsworth',lat:51.4641,lng:-0.1935,founded:1870,notes:'Based at Wandsworth, a strong racing club.'},
+  {name:'Curlew RC',loc:'Greenwich',lat:51.4848,lng:0.0083,founded:1866,notes:'Historic club on the lower tidal Thames at Greenwich.'},
+  {name:'Globe RC',loc:'Blackwall',lat:51.5080,lng:-0.0112,founded:1849,notes:'Oldest active amateur rowing club in the world.'},
+  {name:'Poplar Blackwall & District RC',loc:'Poplar',lat:51.5088,lng:-0.0155,founded:1851,notes:'One of the oldest clubs in the country on the lower Thames.'},
+  // Cambridge
+  {name:'Cambridge UBC',loc:'Cambridge',lat:52.1979,lng:0.1132,founded:1828,notes:'Legendary university club. One of the Boat Race crews.'},
+  {name:'Cambridge 99 RC',loc:'Cambridge',lat:52.1960,lng:0.1100,founded:1899,notes:'One of Cambridge\'s main community rowing clubs.'},
+];
+
+// ── MAP ───────────────────────────────────────────────────────────────
+const map=L.map('map',{zoomControl:true}).setView([51.52,-0.35],10);
+L.tileLayer.wms('https://ows.mundialis.de/services/service?',{layers:'TOPO-WMS',format:'image/png',transparent:false,attribution:'© <a href="https://www.mundialis.de">mundialis</a> | © <a href="https://openstreetmap.org">OSM</a>',maxZoom:17,minZoom:6}).addTo(map);
+L.tileLayer.wms('https://ows.mundialis.de/services/service?',{layers:'OSM-Overlay-WMS',format:'image/png',transparent:true,opacity:0.9,maxZoom:17,minZoom:6}).addTo(map);
+
+function makeClubIcon(showLabel, name, hovered) {
+  const dot = hovered
+    ? `<div style="background:#e74c3c;border:2px solid white;border-radius:50%;width:15px;height:15px;box-shadow:0 1px 6px rgba(0,0,0,.5);flex-shrink:0;"></div>`
+    : `<div style="background:#0a3d62;border:2px solid white;border-radius:50%;width:13px;height:13px;box-shadow:0 1px 4px rgba(0,0,0,.4);flex-shrink:0;"></div>`;
+  const label = showLabel
+    ? `<div style="margin-left:5px;background:rgba(255,255,255,0.92);color:#0a3d62;font-size:10px;font-weight:700;font-family:'Segoe UI',sans-serif;padding:2px 5px;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2);white-space:nowrap;line-height:1.3;">${name}</div>`
+    : '';
+  return L.divIcon({
+    html: `<div style="display:flex;align-items:center;">${dot}${label}</div>`,
+    className: '',
+    iconAnchor: [hovered ? 7 : 6, hovered ? 7 : 6]
+  });
+}
+
+const LABEL_ZOOM = 13; // show labels at this zoom level and above
+let labelsVisible = map.getZoom() >= LABEL_ZOOM;
+
+const clubMarkers = CLUBS.map(c => {
+  const m = L.marker([c.lat, c.lng], { icon: makeClubIcon(labelsVisible, c.name, false) }).addTo(map);
+  m.bindPopup(`<div class="club-popup"><strong>🚣 ${c.name}</strong><br>📍 ${c.loc} | Est. ${c.founded}<br><em style="color:#555;font-size:.75rem;">${c.notes}</em><button class="cp-btn" onclick="selectClub(${c.lat},${c.lng},'${c.name.replace(/'/g,"\\'")}')">📊 Get Conditions Here</button></div>`, {maxWidth:240});
+  m.on('mouseover', () => m.setIcon(makeClubIcon(labelsVisible, c.name, true)));
+  m.on('mouseout',  () => m.setIcon(makeClubIcon(labelsVisible, c.name, false)));
+  return { marker: m, club: c };
+});
+
+map.on('zoomend', () => {
+  labelsVisible = map.getZoom() >= LABEL_ZOOM;
+  clubMarkers.forEach(({ marker, club }) => {
+    marker.setIcon(makeClubIcon(labelsVisible, club.name, false));
+  });
+});
+
+let pinMarker=null;
+const pinIcon=L.divIcon({html:`<div style="font-size:1.7rem;transform:translate(-50%,-100%);line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))">📍</div>`,className:'',iconAnchor:[0,0]});
+map.on('click',e=>dropPin(e.latlng.lat,e.latlng.lng,null));
+function selectClub(lat,lng,name){map.closePopup();dropPin(lat,lng,name);}
+window.selectClub=selectClub;
+function dropPin(lat,lng,label){
+  if(pinMarker)pinMarker.remove();
+  pinMarker=L.marker([lat,lng],{icon:pinIcon}).addTo(map);
+  const disp=label||`${lat.toFixed(4)}°N, ${Math.abs(lng).toFixed(4)}°${lng<0?'W':'E'}`;
+  document.getElementById('pinInfo').innerHTML=`<strong>📍 ${disp}</strong> — fetching data…`;
+  fetchAll(lat,lng,disp);
+}
+
+// ── CLUB SEARCH ───────────────────────────────────────────────────────
+let searchHighlightIdx = -1;
+
+function onClubSearch(val) {
+  const dd = document.getElementById('searchDropdown');
+  searchHighlightIdx = -1;
+  if (!val.trim()) { dd.style.display = 'none'; return; }
+  const q = val.toLowerCase();
+  const matches = CLUBS.filter(c =>
+    c.name.toLowerCase().includes(q) || c.loc.toLowerCase().includes(q)
+  );
+  if (!matches.length) {
+    dd.innerHTML = `<div style="padding:8px 12px;font-size:.8rem;color:#888;">No clubs found</div>`;
+    dd.style.display = 'block';
+    return;
+  }
+  dd.innerHTML = matches.map((c, i) => `
+    <div class="search-item" data-idx="${i}"
+      style="padding:7px 12px;font-size:.8rem;cursor:pointer;border-bottom:1px solid #f0f0f0;display:flex;align-items:center;gap:8px;"
+      onmousedown="pickClub(${c.lat},${c.lng},'${c.name.replace(/'/g,"\\'")}','${c.loc.replace(/'/g,"\\'")}')">
+      <span style="color:#0a3d62;font-size:1rem;">🚣</span>
+      <div><div style="font-weight:700;color:#0a3d62;">${c.name}</div>
+      <div style="font-size:.72rem;color:#888;">${c.loc} · Est. ${c.founded}</div></div>
+    </div>`).join('');
+  dd.style.display = 'block';
+}
+
+function onSearchKey(e) {
+  const dd = document.getElementById('searchDropdown');
+  const items = dd.querySelectorAll('.search-item');
+  if (!items.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    searchHighlightIdx = Math.min(searchHighlightIdx + 1, items.length - 1);
+    highlightItem(items);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    searchHighlightIdx = Math.max(searchHighlightIdx - 1, 0);
+    highlightItem(items);
+  } else if (e.key === 'Enter' && searchHighlightIdx >= 0) {
+    e.preventDefault();
+    items[searchHighlightIdx].dispatchEvent(new MouseEvent('mousedown'));
+  } else if (e.key === 'Escape') {
+    dd.style.display = 'none';
+  }
+}
+
+function highlightItem(items) {
+  items.forEach((el, i) => {
+    el.style.background = i === searchHighlightIdx ? '#eaf3fc' : '';
+  });
+  items[searchHighlightIdx]?.scrollIntoView({ block: 'nearest' });
+}
+
+function pickClub(lat, lng, name, loc) {
+  document.getElementById('clubSearch').value = name;
+  document.getElementById('searchDropdown').style.display = 'none';
+  map.flyTo([lat, lng], 15, { duration: 1.2 });
+  selectClub(lat, lng, name);
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#clubSearch') && !e.target.closest('#searchDropdown')) {
+    document.getElementById('searchDropdown').style.display = 'none';
+  }
+});
+
+// ── TIME SCRUBBER ─────────────────────────────────────────────────────
+let selectedHour=new Date().getHours();
+let currentLat=null,currentLng=null;
+
+const slider=document.getElementById('timeSlider');
+slider.value=selectedHour;
+updateTimeUI(selectedHour);
+
+slider.addEventListener('input',function(){
+  selectedHour=parseInt(this.value);
+  updateTimeUI(selectedHour);
+  if(currentLat!==null) renderFromCache();
+});
+
+function updateTimeUI(h){
+  const realNow=new Date().getHours();
+  const isNow=h===realNow;
+  const ampm=h===0?'12am':h<12?h+'am':h===12?'12pm':(h-12)+'pm';
+  document.getElementById('timeDisplay').textContent=isNow?'Now':ampm;
+  const badge=document.getElementById('timeBadge');
+  if(isNow){badge.textContent='now';badge.className='time-badge now';}
+  else if(h>realNow){badge.textContent='forecast';badge.className='time-badge future';}
+  else{badge.textContent='earlier today';badge.className='time-badge future';}
+  document.getElementById('middleTitle').textContent=isNow?'River & Weather Info — Now':`River & Weather Info — ${ampm} Forecast`;
+}
+
+function resetTime(){
+  selectedHour=new Date().getHours();
+  slider.value=selectedHour;
+  updateTimeUI(selectedHour);
+  if(currentLat!==null)renderFromCache();
+}
+
+// ── FETCH ─────────────────────────────────────────────────────────────
+let weatherData=null,floodData=null,activeCard=null;
+
+async function fetchAll(lat,lng,label){
+  currentLat=lat; currentLng=lng;
+  renderCardsLoading();
+  document.getElementById('floodPanel').innerHTML='<span class="loading">Fetching flood data…</span>';
+  try{
+    const[wx,flood]=await Promise.all([
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=temperature_2m,apparent_temperature,windspeed_10m,winddirection_10m,weathercode&current_weather=true&timezone=Europe%2FLondon&forecast_days=1`).then(r=>r.json()),
+      fetch(`https://flood-api.open-meteo.com/v1/flood?latitude=${lat}&longitude=${lng}&daily=river_discharge&forecast_days=1`).then(r=>r.json()).catch(()=>null)
+    ]);
+    weatherData=wx; floodData=flood;
+    let locLabel=label;
+    if(!label){
+      try{
+        const g=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+        const gd=await g.json();
+        locLabel=gd.display_name.split(',').slice(0,3).join(', ');
+      }catch{locLabel=`${lat.toFixed(3)},${lng.toFixed(3)}`;}
+    }
+    document.getElementById('pinInfo').innerHTML=`<strong>📍 ${locLabel}</strong><br>Live data loaded.`;
+    renderTide();
+    renderFlood(flood);
+    renderFromCache();
+  }catch(e){
+    document.getElementById('pinInfo').innerHTML='⚠️ Could not load data. Check connection.';
+  }
+}
+
+function renderFromCache(){
+  if(!weatherData)return;
+  renderAll(floodData);
+}
+
+// ── WEATHER CODES ──────────────────────────────────────────────────────
+const WX_ICONS={0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌧️',55:'🌧️',61:'🌧️',63:'🌧️',65:'🌧️',71:'🌨️',73:'🌨️',75:'🌨️',80:'🌦️',81:'🌧️',82:'🌧️',95:'⛈️',96:'⛈️',99:'⛈️'};
+const WX_DESC={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Foggy',48:'Icy fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Showers',81:'Heavy showers',82:'Violent showers',95:'Thunderstorm',96:'Thunderstorm+hail',99:'Severe thunderstorm'};
+
+// ── RENDER CARDS ─────────────────────────────────────────────────────
+function renderAll(flood){
+  const h=weatherData.hourly, hi=selectedHour;
+  const airTemp=h.temperature_2m[hi];
+  const feelsLike=h.apparent_temperature?.[hi]??airTemp-2;
+  const wind=h.windspeed_10m[hi];
+  const windDeg=h.winddirection_10m[hi];
+  const wcode=h.weathercode[hi];
+  const riverTemp=+(7+(airTemp-9)*0.4).toFixed(1);
+  const discharge=flood?.daily?.river_discharge?.[0]??null;
+  const flowMs=discharge?Math.min(discharge/200,3.0).toFixed(1):'—';
+
+  let status='Green';
+  if(wind>30||parseFloat(flowMs)>2.5)status='Red';
+  else if(wind>18||parseFloat(flowMs)>1.5)status='Yellow';
+
+  const cards=[
+    {key:'status',label:'River Status',icon:status==='Green'?'🟢':status==='Yellow'?'🟡':'🔴',val:status,sub:'Wind & flow based',color:'c-status',sparkData:h.windspeed_10m},
+    {key:'tide',label:'Tide / Flow Flag',icon:'🏳️',val:parseFloat(flowMs)>2?'Red flag':parseFloat(flowMs)>1.2?'Amber flag':'Green flag',sub:discharge?`~${flowMs} m³/s`:'Flow est.',color:'c-tide',sparkData:h.windspeed_10m.map((_,i)=>Math.sin(i/2.5)*0.9+1.1)},
+    {key:'airtemp',label:'Air Temp',icon:'🌡️',val:`${airTemp.toFixed(1)}°C`,sub:`Feels like ${feelsLike.toFixed(1)}°C`,color:'c-airtemp',sparkData:h.temperature_2m},
+    {key:'rivertemp',label:'River Temp',icon:'💧',val:`${riverTemp}°C`,sub:riverTemp<10?'Cold — immersion risk':'Mild',color:'c-rivertemp',sparkData:h.temperature_2m.map(t=>+(t*0.6+4).toFixed(1))},
+    {key:'wind',label:'Wind Speed',icon:'💨',val:`${wind} km/h`,sub:beaufort(wind),color:'c-wind',sparkData:h.windspeed_10m},
+    {key:'winddir',label:'Wind Direction',icon:'🧭',val:windDirLabel(windDeg),sub:`${windDeg}° — ${crosswind(windDeg)}`,color:'c-winddir',sparkData:h.winddirection_10m},
+    {key:'flow',label:'River Flow',icon:'🌊',val:flowMs==='—'?'—':`~${flowMs} m/s`,sub:flowMs==='—'?'No data':parseFloat(flowMs)>2?'High — caution':parseFloat(flowMs)>1.2?'Above avg':'Normal',color:'c-flow',sparkData:h.windspeed_10m.map(w=>+(w*0.06+0.6).toFixed(2))},
+    {key:'weather',label:'Weather',icon:WX_ICONS[wcode]??'🌡️',val:WX_DESC[wcode]??'Unknown',sub:`WMO ${wcode}`,color:'c-weather',sparkData:h.weathercode},
+  ];
+
+  const grid=document.getElementById('cardsGrid');
+  grid.innerHTML='';
+  cards.forEach(c=>{
+    const d=document.createElement('div');
+    d.className='card'; d.id='card-'+c.key;
+    d.onclick=()=>expand(c);
+    const nowPct=(selectedHour/23)*100;
+    d.innerHTML=`
+      <div class="card-head ${c.color}"><span>${c.label}</span><span class="trend">${trendAt(c.sparkData,selectedHour)}</span></div>
+      <div class="card-body"><div class="card-icon">${c.icon}</div>
+        <div class="card-text"><div class="val">${c.val}</div><div class="sub">${c.sub}</div></div>
+      </div>
+      <div class="sparkline-wrap">
+        ${sparkSVG(c.sparkData,c.color)}
+        <div class="spark-now" style="left:calc(${nowPct}% * (200 - 8) / 200 + 8px / 2)"></div>
+      </div>`;
+    grid.appendChild(d);
+  });
+
+  renderRight(airTemp,wind,flowMs,status,riverTemp);
+
+  // re-render expanded panel if open
+  if(activeCard){
+    const cardData=cards.find(c=>c.key===activeCard);
+    if(cardData){
+      document.getElementById('panelContent').innerHTML=expandInfo(activeCard,cardData).html+hourlyHTML(cardData);
+    }
+  }
+}
+
+function renderCardsLoading(){
+  document.getElementById('cardsGrid').innerHTML=Array(8).fill(`<div class="card"><div class="card-head c-status" style="font-size:.7rem">Loading…</div><div style="padding:14px;color:#aaa;font-size:.75rem;">Fetching…</div></div>`).join('');
+}
+
+// ── FLOOD PANEL ───────────────────────────────────────────────────────
+function renderFlood(flood){
+  const panel=document.getElementById('floodPanel');
+  const discharge=flood?.daily?.river_discharge?.[0];
+
+  // Derive warning level from discharge
+  let level,cls,icon,desc,advice;
+  if(!discharge){
+    panel.innerHTML=`<div class="flood-badge fl-none">✅ No flood data available for this location</div>
+      <p class="flood-detail">The river discharge API may not have coverage here. Check <a href="https://check-for-flooding.service.gov.uk" target="_blank" style="color:#0a3d62;">GOV.UK Flood Warnings</a> for official alerts.</p>`;
+    return;
+  }
+
+  if(discharge<50){level='No warning';cls='fl-none';icon='✅';desc='River levels are normal.';advice='No restrictions on this basis.';}
+  else if(discharge<150){level='Flood alert';cls='fl-low';icon='⚠️';desc='River levels are elevated. Possible minor flooding of low-lying areas.';advice='Monitor conditions. Extra caution near riverbanks.';}
+  else if(discharge<300){level='Flood warning';cls='fl-med';icon='🟠';desc='Flooding expected. Low-lying areas and paths near the river may flood.';advice='Avoid rowing near flooded banks. Watch for debris in the water.';}
+  else if(discharge<500){level='Severe flood warning';cls='fl-high';icon='🔴';desc='Significant flooding expected. River levels are dangerously high.';advice='On-water rowing strongly discouraged. Consult club safety officer.';}
+  else{level='Extreme flooding';cls='fl-severe';icon='🚨';desc='Exceptional river levels. Extreme hazard.';advice='All rowing suspended. River access dangerous.';}
+
+  // Bar showing relative discharge (max ~600 m³/s for viz)
+  const barPct=Math.min(discharge/600*100,100).toFixed(0);
+  const barColor=cls==='fl-none'?'#27ae60':cls==='fl-low'?'#f39c12':cls==='fl-med'?'#e67e22':cls==='fl-high'?'#e74c3c':'#8e44ad';
+
+  panel.innerHTML=`
+    <div class="flood-badge ${cls}">${icon} ${level}</div>
+    <p class="flood-detail">${desc}</p>
+    <p class="flood-detail" style="margin-top:4px;"><strong>Rowing advice:</strong> ${advice}</p>
+    <div class="discharge-bar-wrap">
+      <label>Estimated discharge: <strong>${discharge.toFixed(0)} m³/s</strong></label>
+      <div class="discharge-bar-bg"><div class="discharge-bar-fill" style="width:${barPct}%;background:${barColor};"></div></div>
+    </div>
+    <p class="flood-detail" style="margin-top:6px;">Official UK warnings: <a href="https://check-for-flooding.service.gov.uk" target="_blank" style="color:#0a3d62;font-weight:600;">check-for-flooding.service.gov.uk</a></p>`;
+}
+
+// ── TIDE ──────────────────────────────────────────────────────────────
+function renderTide(){
+  const nowFrac=selectedHour/23;
+  const pts=Array.from({length:25},(_,i)=>{
+    const v=Math.sin((i/24)*Math.PI*2+0.8)*32+Math.sin((i/12)*Math.PI*2)*14+38;
+    return`${(i/24)*278+1},${76-v}`;
+  }).join(' ');
+  const nowX=(nowFrac*278+1).toFixed(1);
+  document.getElementById('tideSvg').innerHTML=`
+    <defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e6fa5" stop-opacity=".55"/>
+      <stop offset="100%" stop-color="#1e6fa5" stop-opacity=".05"/>
+    </linearGradient></defs>
+    <polygon points="1,78 ${pts} 279,78" fill="url(#tg)"/>
+    <polyline points="${pts}" fill="none" stroke="#1e6fa5" stroke-width="2" stroke-linecap="round"/>
+    <line x1="${nowX}" y1="0" x2="${nowX}" y2="80" class="tide-now-line"/>`;
+  document.getElementById('tideTimes').innerHTML=['6am','9am','12pm','3pm','6pm','9pm'].map(t=>`<span>${t}</span>`).join('');
+}
+
+// ── SPARKLINE ─────────────────────────────────────────────────────────
+const SPARK_COLORS={'c-status':'#e74c3c','c-tide':'#e67e22','c-airtemp':'#16a085','c-rivertemp':'#2980b9','c-wind':'#7d3c98','c-winddir':'#5b2c6f','c-flow':'#117a65','c-weather':'#1a5276'};
+function sparkSVG(data,cls){
+  if(!data||!data.length)return'';
+  const d=data.slice(0,24),mn=Math.min(...d),mx=Math.max(...d),rng=mx-mn||1;
+  const W=200,H=22,p=2;
+  const pts=d.map((v,i)=>`${(i/(d.length-1))*(W-p*2)+p},${H-p-((v-mn)/rng)*(H-p*2)}`).join(' ');
+  return`<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${SPARK_COLORS[cls]||'#1e6fa5'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/></svg>`;
+}
+
+// ── EXPAND ────────────────────────────────────────────────────────────
+function expand(card){
+  const panel=document.getElementById('expandedPanel');
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('active'));
+  if(activeCard===card.key){panel.classList.remove('vis');activeCard=null;return;}
+  document.getElementById('card-'+card.key).classList.add('active');
+  activeCard=card.key;
+  const info=expandInfo(card.key,card);
+  document.getElementById('panelTitle').textContent=info.title;
+  document.getElementById('panelContent').innerHTML=info.html+hourlyHTML(card);
+  panel.classList.add('vis');
+  panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function hourlyHTML(card){
+  if(!card.sparkData)return'';
+  const d=card.sparkData.slice(0,24),mn=Math.min(...d),mx=Math.max(...d),rng=mx-mn||1;
+  const W=380,H=58,p=4;
+  const pts=d.map((v,i)=>`${(i/(d.length-1))*(W-p*2)+p},${H-p-((v-mn)/rng)*(H-p*2)}`).join(' ');
+  const dots=d.map((v,i)=>{if(i%3)return'';const x=(i/(d.length-1))*(W-p*2)+p,y=H-p-((v-mn)/rng)*(H-p*2);return`<circle cx="${x}" cy="${y}" r="3" fill="#0a3d62"/>`;}).join('');
+  const nowX=((selectedHour/(d.length-1))*(W-p*2)+p).toFixed(1);
+  const labels=['12a','3a','6a','9a','12p','3p','6p','9p'].map(t=>`<span>${t}</span>`).join('');
+  return`<div class="hourly-chart"><h4>Hourly forecast today <span style="color:#e74c3c;font-size:.7rem;">— red line = selected time</span></h4>
+    <div class="hchart-wrap">
+      <svg class="hchart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <polyline points="${pts}" fill="none" stroke="#0a3d62" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}
+        <line x1="${nowX}" y1="0" x2="${nowX}" y2="${H}" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="3,2"/>
+      </svg>
+    </div>
+    <div class="hchart-labels">${labels}</div></div>`;
+}
+
+const EXPAND_INFO={
+  status:{title:'🚦 River Status',html:`<div class="legend-row"><div class="dot d-green"></div><span><strong>Green:</strong> All rowers.</span></div><div class="legend-row"><div class="dot d-yellow"></div><span><strong>Yellow:</strong> Experienced only.</span></div><div class="legend-row"><div class="dot d-red"></div><span><strong>Red:</strong> Rowing suspended.</span></div><div class="legend-row"><div class="dot d-black"></div><span><strong>Black:</strong> Extreme hazard.</span></div>`},
+  tide:{title:'🏳️ Flow & Tide Flag',html:`<p><strong>Green:</strong> Slack or gentle — all abilities.<br><strong>Amber:</strong> Moderate — experienced only.<br><strong>Red:</strong> Strong — no singles or doubles.</p>`},
+  airtemp:{title:'🌡️ Air Temperature',html:`<p>Below <strong>5°C</strong> club cold-weather policy applies. Below <strong>3°C</strong> inside training strongly recommended.</p>`},
+  rivertemp:{title:'💧 River Temp & Immersion Risk',html:`<p>Below <strong>10°C</strong> cold shock can incapacitate a swimmer rapidly. Always tell someone your route. Wear splash kit below 12°C.</p>`},
+  wind:{title:'💨 Wind Speed',html:`<p><strong>0–12:</strong> Ideal.<br><strong>13–20:</strong> Moderate — exp. scullers OK.<br><strong>21–29:</strong> Fresh — singles not recommended.<br><strong>30+:</strong> Strong — all small boats suspended.</p>`},
+  winddir:{title:'🧭 Wind Direction',html:`<p>Crosswinds are hardest for fine boats — cause yaw and balance difficulty.</p>`},
+  flow:{title:'🌊 River Flow',html:`<p><strong>&lt;1.0 m/s:</strong> Normal.<br><strong>1.0–1.8:</strong> Above avg — shorten upstream outings.<br><strong>&gt;1.8:</strong> High — risk near weirs.</p>`},
+  weather:{title:'⛅ Weather',html:`<p><strong>Lightning rule:</strong> All off water immediately. Don't return until 30 mins after last strike.</p>`},
+};
+function expandInfo(key,card){return EXPAND_INFO[key]||{title:card.label,html:'<p>No additional info.</p>'};}
+
+// ── RIGHT PANEL ───────────────────────────────────────────────────────
+function renderRight(airTemp,wind,flowMs,status,riverTemp){
+  const realNow=new Date().getHours();
+  const isFuture=selectedHour!==realNow;
+  const ampm=selectedHour===0?'12am':selectedHour<12?selectedHour+'am':selectedHour===12?'12pm':(selectedHour-12)+'pm';
+  const timeLabel=isFuture?` at ${ampm}`:'';
+
+  let bc,bt,desc,nxt;
+  if(status==='Green'){bc='b-go';bt='✅ Safe to Row';desc=`Suitable for all levels${timeLabel}.`;nxt='Window is favourable.';}
+  else if(status==='Yellow'){bc='b-caution';bt='⚠️ Experienced Only';desc=`Experienced rowers only${timeLabel}. Beginners seek coach approval.`;nxt='Conditions may ease later.';}
+  else{bc='b-no';bt='🚫 Stay Off Water';desc=`Dangerous conditions${timeLabel}. Ergo or gym only.`;nxt='Monitor and check again.';}
+  document.getElementById('safeBox').innerHTML=`<span class="badge ${bc}">${bt}</span><p>${desc}</p><p><em>${nxt}</em></p>`;
+
+  const tooCold=airTemp<=3||riverTemp<=5;
+  let rec;
+  if(tooCold)rec='inside';
+  else if(status==='Red')rec='gym';
+  else if(status==='Yellow')rec='ergo';
+  else rec='on-water';
+
+  const coldBanner=tooCold?`<div class="cold-banner">❄️ <strong>Too cold${timeLabel}.</strong> Air ${airTemp.toFixed(1)}°C / river ${riverTemp}°C — inside training strongly recommended.</div>`:'';
+
+  document.getElementById('sessionBox').innerHTML=`${coldBanner}
+    <div class="session-opt ${rec==='on-water'?'rec':''}">🚣 On water — ${status==='Red'||tooCold?'not recommended':status==='Yellow'?'exp. only':'all levels'}</div>
+    <div class="session-opt ${rec==='ergo'||tooCold?'rec':''}">🏃 Erg session — ${tooCold||status!=='Green'?'✅ recommended':'alternative'}</div>
+    <div class="session-opt ${rec==='gym'||tooCold?'rec':''}">🏋️ Gym / weights — ${tooCold||status==='Red'?'✅ recommended':'cross-training'}</div>
+    <div class="session-opt ${tooCold?'rec':''}">🧘 Indoor circuit / yoga — ${tooCold?'✅ great option':'optional'}</div>
+    <p style="margin-top:5px;font-size:.72rem;color:#888;">Air: ${airTemp.toFixed(1)}°C | Wind: ${wind} km/h | Status: ${status}${isFuture?' | 🔮 '+ampm+' forecast':''}</p>`;
+
+  const layers=[];
+  // Unisuit is always the base — vary the description by temperature
+  if(airTemp>=18)       layers.push('🩱 Unisuit — warm enough for just this on the water');
+  else if(airTemp>=12)  layers.push('🩱 Unisuit + light base layer underneath if needed');
+  else                  layers.push('🩱 Unisuit + thermal long-sleeve base layer underneath');
+  if(airTemp<10)layers.push('🧣 Mid-layer / fleece over the top');
+  if(airTemp<15||wind>15)layers.push('🦺 Splash jacket / cag');
+  if(airTemp<8)layers.push('🧤 Pogies or rowing gloves');
+  if(airTemp<6)layers.push('🧢 Beanie or buff');
+  if(airTemp<10)layers.push('🩳 Splash pants');
+  if(riverTemp<10)layers.push('⚠️ Cold water — inform someone of route');
+  layers.push('💛 Hi-vis for dawn/dusk outings');
+  document.getElementById('wearBox').innerHTML=layers.map(l=>`<div class="kit-item">${l}</div>`).join('');
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────
+function trendAt(arr,h){
+  if(!arr||arr.length<2)return'';
+  const delta=arr[Math.min(h+2,23)]-arr[h];
+  return delta>1?'↑':delta<-1?'↓':'→';
+}
+function beaufort(k){
+  if(k<1)return'Calm';if(k<6)return'Light air';if(k<12)return'Light breeze';
+  if(k<20)return'Gentle breeze';if(k<29)return'Moderate breeze';if(k<39)return'Fresh breeze';
+  if(k<50)return'Strong breeze';return'Near gale+';
+}
+function windDirLabel(deg){return['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(deg/22.5)%16];}
+function crosswind(deg){const d=deg%180;return(d<30||d>150)?'Head/tail wind':'Crosswind on river';}
+</script>
+</body>
+</html>
